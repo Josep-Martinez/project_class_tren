@@ -8,20 +8,24 @@ No es un sistema de protección, señalización, despacho ni control ferroviario
 
 Si una observación está desactualizada, faltan datos o la asociación a la red es ambigua, el resultado debe indicarlo como desconocido o incierto. El prototipo no debe mostrar “sin riesgo” con información incompleta.
 
+## Alcance del primer piloto
+
+La primera iteración se limita al corredor representado por la malla valenciana proporcionada localmente. El CSV sirve como geometría de referencia; `export.geojson` puede aportar contexto visual de otras líneas cercanas. No se pretende cubrir toda España en esta etapa. Los detalles de los archivos y su validación están en [`data/valencian-pilot.md`](data/valencian-pilot.md).
+
 ## Qué aporta cada fuente
 
 | Necesidad | Dataset o fuente | Para qué sirve | Qué no aporta |
 |---|---|---|---|
 | Posiciones de trenes AV, larga y media distancia | [Renfe: posiciones AV, LD y MD](https://data.renfe.com/es/dataset/posicion-vehiculos-av-ld-md) y [recurso JSON GTFS-RT](https://gtfsrt.renfe.com/vehicle_positions_LD.json) | Posiciones GPS en tiempo real; Renfe indica una actualización cada 15 segundos. En el recurso consultado aparecen campos como `tripId`, latitud, longitud, estado e identificador del vehículo. | No equivale al estado de señales, agujas, tramos ocupados ni autorizaciones del sistema de protección. La posición GPS no confirma la vía física. |
-| Viajes, recorridos y horarios | [NAP: GTFS de Renfe AV, LD y MD](https://nap.transportes.gob.es/ConjuntoDato/Detail/897) | Resolver viajes, rutas, paradas, horarios y geometría planificada. Se puede intentar relacionar el `tripId` del feed dinámico con un viaje programado. | La ruta prevista no confirma la vía física que ocupa el tren. La página consultada requiere iniciar sesión para descargar el archivo; hay que verificar el acceso y el contenido del ZIP. |
+| Viajes, recorridos y horarios | [GTFS de Renfe Data](https://data.renfe.com/es/dataset/horarios-alta-velocidad-larga-distancia-media-distancia) y [NAP](https://nap.transportes.gob.es/ConjuntoDato/Detail/897) | Relacionar `tripId` con viajes y rutas, y clasificar el tipo de servicio usando `route_short_name`. El recurso GTFS de Renfe Data puede descargarse públicamente. | En el ZIP inspeccionado no aparece `shapes.txt`, así que no se obtiene la geometría planificada del viaje desde ese archivo. Ni el horario ni la ruta prevista confirman la vía física que ocupa el tren. |
 | Geometría ferroviaria de Adif | [IDEAdif](https://ideadif.adif.es/) y [mapa de la red de Adif](https://www.adif.es/sobre-adif/red-ferroviaria/mapa) | Consultar trazados, tramos y características publicadas de la red, incluidos ancho y tramos de vía única o doble cuando estén disponibles. | No es un mapa en tiempo real de ocupación, señales, autorizaciones o vía seleccionada por el tren. |
 | Geometría nacional alternativa | Colecciones del IGN/IDEE: [railwaylink](https://api-features.idee.es/collections/railwaylink) y [railwaynode](https://api-features.idee.es/collections/railwaynode) | Contrastar o completar geometría y conectividad. `railwaylink` representa enlaces lineales y `railwaynode` puntos relevantes o intersecciones. | No sustituye a la topología operativa de Adif ni aporta ocupación ferroviaria en vivo. |
 
 ### Cómo se relacionan los dos datasets de Renfe
 
-El feed GTFS-RT da una observación del tren, por ejemplo, su `tripId` y coordenadas. El GTFS estático de NAP describe viajes, rutas, paradas, horarios y geometría planificada. Se intenta unirlos mediante `tripId`, comprobando también la fecha de servicio y la vigencia del calendario. Si el viaje no se resuelve de forma fiable, se conserva como no clasificado.
+El feed GTFS-RT da una observación del tren, por ejemplo, su `tripId` y coordenadas. El GTFS estático de Renfe Data describe viajes, rutas y horarios. Se unen mediante `tripId`; `route_id` enlaza el viaje con la ruta y un mapa explícito de `route_short_name` clasifica `AVE`, `AVE Euromed`, `AVLO`, `AVANT` y `AVANT EXP` como AV, `Intercity` como LD y `Regional` como MD. Si el viaje no se resuelve o la etiqueta es desconocida, se conserva sin clasificar.
 
-El GTFS de NAP no es la geometría física operativa de las vías. Para mostrar la infraestructura se incorpora por separado geometría de Adif o IGN. Al asociar la posición GPS y el viaje con esa geometría se obtiene una hipótesis de tramo compatible, no la confirmación de la vía ocupada.
+El GTFS no es la geometría física operativa de las vías. En el piloto, la malla ICV aproxima el corredor y el GeoJSON se usa como contexto cartográfico. La asociación calcula proximidad a la geometría; no confirma que el tren circule por esa vía.
 
 ## Arquitectura y flujo de datos
 
@@ -29,7 +33,7 @@ El GTFS de NAP no es la geometría física operativa de las vías. Para mostrar 
 flowchart LR
   A["Renfe GTFS-RT<br/>posición observada"] --> D["Adaptador y normalización"]
   B["NAP GTFS estático<br/>viajes y recorridos planificados"] --> D
-  C["Adif / IGN<br/>geometría de red"] --> E["Red ferroviaria normalizada"]
+  C["Malla ICV valenciana<br/>+ GeoJSON contextual"] --> E["Geometría del piloto"]
   D --> F["Asociación tentativa tren-red"]
   E --> F
   F --> G["API del proyecto"]
