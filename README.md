@@ -93,7 +93,9 @@ El mapa experimental muestra la colección nacional de tramos ferroviarios IGN/I
 python3 -m backend.app.live_map
 ```
 
-Abre <http://127.0.0.1:8765/> en el navegador. Detén el servidor con `Ctrl+C`. Las posiciones proceden del feed de Renfe AV/LD/MD y solo aparecen los viajes clasificados como AV por GTFS; no incluye posiciones en vivo de Ouigo o Iryo. Si el timestamp del feed es antiguo, el mapa lo indica y conserva visible esa incertidumbre. La proximidad de un punto GPS a una geometría pública no confirma la vía física que ocupa.
+Abre <http://127.0.0.1:8765/> en el navegador. Detén el servidor con `Ctrl+C`. Las posiciones proceden del feed de Renfe AV/LD/MD y solo aparecen los viajes clasificados como AV por GTFS; no incluye posiciones en vivo de Ouigo o Iryo. Las vías físicas de la capa se resaltan en naranja; los enlaces ficticios de conectividad se dibujan grises y discontinuos. Si el timestamp del feed es antiguo o incoherente, el mapa lo indica, mantiene la incertidumbre y omite la dirección. Cuando hay dos observaciones frescas y coherentes, muestra una flecha con el desplazamiento GPS estimado entre consultas; esto no confirma la ruta ni la vía física ocupada.
+
+El mapa no calcula ni alerta de colisiones reales: los datos públicos usados no revelan ocupación de vías, señales, agujas, cantones ni autorizaciones. La interfaz mantiene el estado **“Riesgo de colisión: no evaluable”**; una distancia o dirección GPS por sí sola no permite determinar conflicto ferroviario ni prevenir accidentes.
 
 ## Fuentes de datos y alcance
 

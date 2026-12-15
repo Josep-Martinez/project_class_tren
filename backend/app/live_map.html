@@ -15,10 +15,13 @@
     .summary strong { color: #102a43; }
     .notice { margin-top: 10px; padding: 9px 12px; border-left: 4px solid #b45309; background: #fff4e5; color: #7c3e00; font-size: 13px; }
     .notice.error { border-color: #b91c1c; background: #fff0f0; color: #7f1d1d; }
+    .collision-status { margin-top: 10px; padding: 9px 12px; border-left: 4px solid #b91c1c; background: #fff0f0; color: #7f1d1d; font-size: 13px; }
     #map { height: min(76vh, 1050px); min-height: 480px; background: #e7edf1; }
     footer { padding: 9px 22px; background: white; color: #54616d; font-size: 12px; border-top: 1px solid #dfe5eb; }
     .map-control { background: white; padding: 9px 11px; border-radius: 6px; box-shadow: 0 1px 5px #0002; line-height: 1.6; }
     .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
+    .train-arrow-icon { background: transparent; border: 0; }
+    .train-arrow { display: block; color: #047857; font-size: 23px; line-height: 24px; font-weight: 900; text-shadow: -1px -1px white, 1px -1px white, -1px 1px white, 1px 1px white, 0 0 4px white; transform-origin: 50% 50%; }
     .leaflet-popup-content { line-height: 1.5; }
     @media (max-width: 700px) { header { padding: 12px 14px; } #map { height: 70vh; min-height: 400px; } footer { padding: 8px 14px; } }
   </style>
@@ -32,11 +35,12 @@
       <span id="last-capture"></span>
       <span id="network-count"></span>
     </div>
+    <div class="collision-status"><strong>Riesgo de colisión: NO EVALUABLE.</strong> Este mapa no conoce la vía física ocupada ni el estado de señales, agujas, cantones o autorizaciones. No es una alerta de seguridad ni puede prevenir accidentes.</div>
     <div id="notice" class="notice" hidden></div>
   </header>
   <div id="map" role="application" aria-label="Mapa de la red ferroviaria de España y trenes de alta velocidad Renfe"></div>
   <footer>
-    La red dibujada es cartografía nacional IGN/IDEE (TN-RA RailwayLink); sus atributos describen geometría, número de vías o ancho donde existen, no ocupación ni autorizaciones. El feed público de Renfe también incluye larga y media distancia; aquí solo se muestran viajes clasificados como AV mediante el GTFS estático.
+    Vía real IGN/IDEE: línea naranja. Enlace ficticio de conectividad (no representa una vía física): línea gris discontinua. La geometría es cartográfica, no operacional. La flecha indica el desplazamiento estimado entre dos consultas consecutivas, solo si el feed es fresco y coherente; no confirma la ruta ni la vía ocupada. El feed de Renfe incluye larga y media distancia; aquí solo se muestran viajes clasificados como AV mediante el GTFS estático.
   </footer>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
@@ -47,6 +51,7 @@
     }).addTo(map);
     const trainLayer = L.layerGroup().addTo(map);
     const canvasRenderer = L.canvas({ padding: 0.35 });
+    const previousPositions = new Map();
     let networkBounds = null;
     const statusEl = document.getElementById('train-count');
     const captureEl = document.getElementById('last-capture');
@@ -73,6 +78,30 @@
       noticeEl.hidden = !message;
     }
 
+    function bearingBetween(from, to) {
+      const radians = value => value * Math.PI / 180;
+      const lat1 = radians(from.latitude);
+      const lat2 = radians(to.latitude);
+      const dLon = radians(to.longitude - from.longitude);
+      const y = Math.sin(dLon) * Math.cos(lat2);
+      const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+
+    function distanceMeters(a, b) {
+      const radians = value => value * Math.PI / 180;
+      const dLat = radians(b.latitude - a.latitude);
+      const dLon = radians(b.longitude - a.longitude);
+      const lat1 = radians(a.latitude);
+      const lat2 = radians(b.latitude);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+      return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+    }
+
+    function compassDirection(degrees) {
+      return ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(degrees / 45) % 8];
+    }
+
     async function loadNetwork() {
       networkEl.innerHTML = '<strong>Cargando red ferroviaria…</strong>';
       const response = await fetch('/api/network', { cache: 'no-store' });
@@ -85,10 +114,10 @@
           const properties = feature.properties || {};
           const fictitious = String(properties.fictitious).toLowerCase() === 'true';
           return {
-            color: fictitious ? '#64748b' : '#c2410c',
-            opacity: fictitious ? 0.75 : 0.96,
-            weight: fictitious ? 1.2 : 2.6,
-            dashArray: fictitious ? '2 4' : null
+            color: fictitious ? '#64748b' : '#f97316',
+            opacity: fictitious ? 0.8 : 1,
+            weight: fictitious ? 1.8 : 5,
+            dashArray: fictitious ? '4 5' : null
           };
         }
       }).addTo(map);
@@ -101,24 +130,51 @@
     function showTrains(payload) {
       trainLayer.clearLayers();
       const trains = payload.trains || [];
+      const canEstimateDirection = payload.freshness === 'fresh' && payload.timestamp_consistency === 'consistent' && !(payload.quality_flags?.duplicate_entity_ids > 0);
+      const seen = new Set();
       for (const train of trains) {
-        const marker = L.circleMarker([train.latitude, train.longitude], {
-          radius: 5.5,
-          color: '#064e3b',
-          weight: 2,
-          fillColor: '#10b981',
-          fillOpacity: 0.95
-        });
+        const key = String(train.vehicle_id || train.trip_id || '');
+        const current = { latitude: Number(train.latitude), longitude: Number(train.longitude), received_at_utc: train.received_at_utc };
+        const previous = previousPositions.get(key);
+        let direction = null;
+        let distance = null;
+        if (canEstimateDirection && previous && key && previous.received_at_utc !== current.received_at_utc) {
+          const ageSeconds = (Date.parse(current.received_at_utc) - Date.parse(previous.received_at_utc)) / 1000;
+          const movedMeters = distanceMeters(previous, current);
+          if (ageSeconds > 0 && ageSeconds <= 120 && movedMeters >= 25) {
+            direction = bearingBetween(previous, current);
+            distance = movedMeters;
+          }
+        }
+        if (key) {
+          previousPositions.set(key, current);
+          seen.add(key);
+        }
+        let marker;
+        if (direction != null) {
+          marker = L.marker([train.latitude, train.longitude], {
+            icon: L.divIcon({ className: 'train-arrow-icon', html: `<span class="train-arrow" style="transform:rotate(${direction}deg)">▲</span>`, iconSize: [24, 24], iconAnchor: [12, 12] })
+          });
+        } else {
+          marker = L.circleMarker([train.latitude, train.longitude], {
+            radius: 5.5, color: '#064e3b', weight: 2, fillColor: '#10b981', fillOpacity: 0.95
+          });
+        }
+        const directionText = direction == null
+          ? (canEstimateDirection ? 'Dirección: sin movimiento suficiente entre consultas' : 'Dirección: desconocida (feed antiguo o incoherente)')
+          : `Desplazamiento GPS estimado: ${compassDirection(direction)} (${Math.round(direction)}°), ${Math.round(distance)} m desde la consulta anterior`;
         marker.bindPopup(
           `<strong>AV Renfe · ${escapeHtml(train.route_short_name)}</strong><br>` +
           `Vehículo: ${escapeHtml(train.vehicle_id)}<br>` +
           `Viaje GTFS: ${escapeHtml(train.trip_id)}<br>` +
           `Estado del feed: ${escapeHtml(train.status)}<br>` +
           `Timestamp feed: ${escapeHtml(train.feed_timestamp_utc)}<br>` +
+          `${escapeHtml(directionText)}<br>` +
           `GPS sobre cartografía; vía física sin confirmar.`
         );
         marker.addTo(trainLayer);
       }
+      for (const key of previousPositions.keys()) if (!seen.has(key)) previousPositions.delete(key);
       statusEl.innerHTML = `<strong>${trains.length.toLocaleString('es-ES')} trenes AV Renfe</strong>`;
       captureEl.textContent = `Feed: ${escapeHtml(payload.feed_timestamp_utc)} · antigüedad ${formatAge(payload.feed_age_seconds)}`;
 
@@ -146,7 +202,8 @@
     const key = L.control({ position: 'topright' });
     key.onAdd = function () {
       const div = L.DomUtil.create('div', 'map-control');
-      div.innerHTML = '<div><span class="dot" style="background:#c2410c"></span>Vías IGN/IDEE</div>' +
+      div.innerHTML = '<div><span class="dot" style="background:#f97316"></span>Vía real IGN/IDEE</div>' +
+        '<div><span class="dot" style="background:#64748b"></span>Enlace ficticio IGN/IDEE</div>' +
         '<div><span class="dot" style="background:#10b981"></span>Posición AV Renfe</div>' +
         '<button type="button" id="fit-spain">Vista de España</button>';
       L.DomEvent.disableClickPropagation(div);
