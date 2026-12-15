@@ -17,7 +17,7 @@ La web enviada es el visor de **Cercanías**. Nos sirve para observar el patrón
 ## Fuentes
 
 - [Renfe: posiciones de AV, larga y media distancia](https://data.renfe.com/es/dataset/posicion-vehiculos-av-ld-md) — GTFS-RT; el recurso público se actualiza cada 15 s según su ficha. El feed contiene las tres categorías, así que no equivale a “solo AV”.
-- [GTFS estático Renfe AV/LD/MD en el NAP](https://nap.transportes.gob.es/ConjuntoDato/Detail/897) — horarios, viajes, rutas y geometrías planificadas.
+- [GTFS estático Renfe AV/LD/MD en el NAP](https://nap.transportes.gob.es/ConjuntoDato/Detail/897) — ficha y metadatos; también se puede descargar desde [Renfe Data](https://data.renfe.com/es/dataset/horarios-alta-velocidad-larga-distancia-media-distancia).
 - [IDEAdif](https://ideadif.adif.es/) — segmentación y recursos geográficos públicos de la infraestructura.
 - [Red ferroviaria del IGN/IDEE](https://api-features.idee.es/collections/railwaylink) — geometría ferroviaria nacional para complementar/contrastar.
 - [Visor Renfe de Cercanías](https://tiempo-real.renfe.com/) — referencia visual inspeccionada; su API se documenta en `docs/renfe-inspection.md` y no se toma como fuente AV.
@@ -32,8 +32,8 @@ Urda es el caso que motiva la investigación. Lo usaríamos como escenario de va
 
 ## Arquitectura propuesta
 
-- **Frontend:** React + TypeScript + Vite; mapa con OpenLayers para mantener afinidad con el visor observado. Capas de trenes, red, estaciones y conflictos; estado de frescura; panel de detalle.
-- **Backend:** Python + FastAPI. Adaptadores separados para GTFS-RT/GTFS y geometría Adif/IGN; validación y normalización; API propia para la UI.
+- **Frontend:** React + TypeScript + Vite; mapa con OpenLayers para mantener afinidad con el visor observado. El primer piloto se limita al corredor valenciano; la expansión nacional queda para etapas posteriores.
+- **Backend:** Python + FastAPI. Adaptadores separados para GTFS-RT/GTFS y geometría del piloto valenciano; validación y normalización; API propia para la UI. Adif/IGN quedan como fuentes candidatas para ampliar la red después.
 - **Almacenamiento MVP:** archivos JSON/GeoJSON inmutables en `data/raw/` y SQLite para capturas/metadatos. Incorporar PostGIS solo si el volumen/análisis espacial lo justifica.
 - **Motor de simulación:** módulo separado, determinista y explicable; se activa solo con escenarios sintéticos y supuestos visibles.
 - **Actualización:** un colector backend lee el feed respetando frecuencia y caché de la fuente; el frontend consulta nuestra API. No hacer que cada navegador descargue el feed directamente.
@@ -51,6 +51,7 @@ Urda es el caso que motiva la investigación. Lo usaríamos como escenario de va
 │   ├── data-contracts.md
 │   ├── data/
 │   │   ├── train-feed.md
+│   │   ├── valencian-pilot.md
 │   │   └── track-network.md
 │   ├── ui.md
 │   ├── parallel-work.md
@@ -81,6 +82,8 @@ Leer primero [`AGENTS.md`](AGENTS.md), [`docs/architecture.md`](docs/architectur
 ## Plan general
 
 Consulta el [plan general del proyecto](docs/plan-general.md) para ver el alcance, la arquitectura, los pasos de implementación, las fuentes necesarias y la estructura propuesta.
+
+El primer piloto espacial se limita a la [malla valenciana](docs/data/valencian-pilot.md) proporcionada localmente.
 
 ## Fuentes de datos y alcance
 
