@@ -85,9 +85,9 @@
           const properties = feature.properties || {};
           const fictitious = String(properties.fictitious).toLowerCase() === 'true';
           return {
-            color: fictitious ? '#94a3b8' : '#475569',
-            opacity: fictitious ? 0.5 : 0.72,
-            weight: fictitious ? 0.8 : 1.35,
+            color: fictitious ? '#64748b' : '#c2410c',
+            opacity: fictitious ? 0.75 : 0.96,
+            weight: fictitious ? 1.2 : 2.6,
             dashArray: fictitious ? '2 4' : null
           };
         }
@@ -146,7 +146,7 @@
     const key = L.control({ position: 'topright' });
     key.onAdd = function () {
       const div = L.DomUtil.create('div', 'map-control');
-      div.innerHTML = '<div><span class="dot" style="background:#475569"></span>Red ferroviaria IGN/IDEE</div>' +
+      div.innerHTML = '<div><span class="dot" style="background:#c2410c"></span>Vías IGN/IDEE</div>' +
         '<div><span class="dot" style="background:#10b981"></span>Posición AV Renfe</div>' +
         '<button type="button" id="fit-spain">Vista de España</button>';
       L.DomEvent.disableClickPropagation(div);
