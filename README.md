@@ -85,6 +85,16 @@ Consulta el [plan general del proyecto](docs/plan-general.md) para ver el alcanc
 
 El primer piloto espacial se limita a la [malla valenciana](docs/data/valencian-pilot.md) proporcionada localmente.
 
+## Mapa nacional de trenes AV
+
+El mapa experimental muestra la colección nacional de tramos ferroviarios IGN/IDEE y las posiciones Renfe clasificadas como AV. En la primera ejecución descarga y archiva los datos de red; después consulta el feed de Renfe cada 15 segundos mientras el servidor local siga abierto.
+
+```bash
+python3 -m backend.app.live_map
+```
+
+Abre <http://127.0.0.1:8765/> en el navegador. Detén el servidor con `Ctrl+C`. Las posiciones proceden del feed de Renfe AV/LD/MD y solo aparecen los viajes clasificados como AV por GTFS; no incluye posiciones en vivo de Ouigo o Iryo. Si el timestamp del feed es antiguo, el mapa lo indica y conserva visible esa incertidumbre. La proximidad de un punto GPS a una geometría pública no confirma la vía física que ocupa.
+
 ## Fuentes de datos y alcance
 
 | Necesidad                                        | Dataset o fuente                                                                                                    | Para qué sirve                                                                                                                                 | Qué no aporta                                                                               |

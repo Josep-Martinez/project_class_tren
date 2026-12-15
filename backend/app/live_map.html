@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trenes AV y red ferroviaria de España</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root { color-scheme: light; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #17212b; }
+    body { margin: 0; background: #f3f5f7; }
+    header { padding: 16px 22px; background: white; border-bottom: 1px solid #dfe5eb; }
+    h1 { margin: 0 0 5px; font-size: 21px; }
+    .subtitle { color: #526170; font-size: 13px; }
+    .summary { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 12px; font-size: 14px; }
+    .summary strong { color: #102a43; }
+    .notice { margin-top: 10px; padding: 9px 12px; border-left: 4px solid #b45309; background: #fff4e5; color: #7c3e00; font-size: 13px; }
+    .notice.error { border-color: #b91c1c; background: #fff0f0; color: #7f1d1d; }
+    #map { height: min(76vh, 1050px); min-height: 480px; background: #e7edf1; }
+    footer { padding: 9px 22px; background: white; color: #54616d; font-size: 12px; border-top: 1px solid #dfe5eb; }
+    .map-control { background: white; padding: 9px 11px; border-radius: 6px; box-shadow: 0 1px 5px #0002; line-height: 1.6; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
+    .leaflet-popup-content { line-height: 1.5; }
+    @media (max-width: 700px) { header { padding: 12px 14px; } #map { height: 70vh; min-height: 400px; } footer { padding: 8px 14px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Trenes de alta velocidad y vías de España</h1>
+    <div class="subtitle">Posiciones AV de Renfe sobre la red geográfica nacional IGN/IDEE. La posición GPS no confirma la vía física ocupada.</div>
+    <div class="summary">
+      <span id="train-count"><strong>Cargando trenes…</strong></span>
+      <span id="last-capture"></span>
+      <span id="network-count"></span>
+    </div>
+    <div id="notice" class="notice" hidden></div>
+  </header>
+  <div id="map" role="application" aria-label="Mapa de la red ferroviaria de España y trenes de alta velocidad Renfe"></div>
+  <footer>
+    La red dibujada es cartografía nacional IGN/IDEE (TN-RA RailwayLink); sus atributos describen geometría, número de vías o ancho donde existen, no ocupación ni autorizaciones. El feed público de Renfe también incluye larga y media distancia; aquí solo se muestran viajes clasificados como AV mediante el GTFS estático.
+  </footer>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map('map', { scrollWheelZoom: true });
+    L.tileLayer('https://a.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+    const trainLayer = L.layerGroup().addTo(map);
+    const canvasRenderer = L.canvas({ padding: 0.35 });
+    let networkBounds = null;
+    const statusEl = document.getElementById('train-count');
+    const captureEl = document.getElementById('last-capture');
+    const networkEl = document.getElementById('network-count');
+    const noticeEl = document.getElementById('notice');
+
+    function escapeHtml(value) {
+      return String(value ?? '—').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function formatAge(seconds) {
+      if (seconds == null || !Number.isFinite(Number(seconds))) return 'desconocida';
+      const age = Math.max(0, Math.floor(Number(seconds)));
+      if (age < 60) return `${age} s`;
+      if (age < 3600) return `${Math.floor(age / 60)} min`;
+      return `${Math.floor(age / 3600)} h ${Math.floor((age % 3600) / 60)} min`;
+    }
+
+    function setNotice(message, isError = false) {
+      noticeEl.textContent = message;
+      noticeEl.className = isError ? 'notice error' : 'notice';
+      noticeEl.hidden = !message;
+    }
+
+    async function loadNetwork() {
+      networkEl.innerHTML = '<strong>Cargando red ferroviaria…</strong>';
+      const response = await fetch('/api/network', { cache: 'no-store' });
+      if (!response.ok) throw new Error(`No se pudo cargar la red (${response.status})`);
+      const network = await response.json();
+      const railLayer = L.geoJSON(network, {
+        renderer: canvasRenderer,
+        interactive: false,
+        style: feature => {
+          const properties = feature.properties || {};
+          const fictitious = String(properties.fictitious).toLowerCase() === 'true';
+          return {
+            color: fictitious ? '#94a3b8' : '#475569',
+            opacity: fictitious ? 0.5 : 0.72,
+            weight: fictitious ? 0.8 : 1.35,
+            dashArray: fictitious ? '2 4' : null
+          };
+        }
+      }).addTo(map);
+      networkBounds = railLayer.getBounds();
+      if (networkBounds.isValid()) map.fitBounds(networkBounds.pad(0.06));
+      const count = (network.features || []).length;
+      networkEl.textContent = `${count.toLocaleString('es-ES')} tramos IGN/IDEE`;
+    }
+
+    function showTrains(payload) {
+      trainLayer.clearLayers();
+      const trains = payload.trains || [];
+      for (const train of trains) {
+        const marker = L.circleMarker([train.latitude, train.longitude], {
+          radius: 5.5,
+          color: '#064e3b',
+          weight: 2,
+          fillColor: '#10b981',
+          fillOpacity: 0.95
+        });
+        marker.bindPopup(
+          `<strong>AV Renfe · ${escapeHtml(train.route_short_name)}</strong><br>` +
+          `Vehículo: ${escapeHtml(train.vehicle_id)}<br>` +
+          `Viaje GTFS: ${escapeHtml(train.trip_id)}<br>` +
+          `Estado del feed: ${escapeHtml(train.status)}<br>` +
+          `Timestamp feed: ${escapeHtml(train.feed_timestamp_utc)}<br>` +
+          `GPS sobre cartografía; vía física sin confirmar.`
+        );
+        marker.addTo(trainLayer);
+      }
+      statusEl.innerHTML = `<strong>${trains.length.toLocaleString('es-ES')} trenes AV Renfe</strong>`;
+      captureEl.textContent = `Feed: ${escapeHtml(payload.feed_timestamp_utc)} · antigüedad ${formatAge(payload.feed_age_seconds)}`;
+
+      if (payload.fetch_error) {
+        setNotice(`Error al consultar Renfe: ${payload.fetch_error}. Se mantienen las últimas posiciones recibidas.`, true);
+      } else if (payload.freshness === 'stale' || payload.timestamp_consistency !== 'consistent') {
+        setNotice(`Frescura incierta: el timestamp del feed tiene ${formatAge(payload.feed_age_seconds)} de antigüedad. La última consulta correcta fue ${escapeHtml(payload.received_at_utc)}. No interpretes las posiciones como actuales.`);
+      } else if (payload.unknown_count) {
+        setNotice(`${payload.unknown_count} observaciones del feed no pudieron clasificarse como AV y no se muestran.`, true);
+      } else {
+        setNotice('');
+      }
+    }
+
+    async function refreshTrains() {
+      try {
+        const response = await fetch('/api/trains', { cache: 'no-store' });
+        if (!response.ok) throw new Error(`Respuesta ${response.status}`);
+        showTrains(await response.json());
+      } catch (error) {
+        setNotice(`No se pudo actualizar el feed de Renfe: ${error.message}`, true);
+      }
+    }
+
+    const key = L.control({ position: 'topright' });
+    key.onAdd = function () {
+      const div = L.DomUtil.create('div', 'map-control');
+      div.innerHTML = '<div><span class="dot" style="background:#475569"></span>Red ferroviaria IGN/IDEE</div>' +
+        '<div><span class="dot" style="background:#10b981"></span>Posición AV Renfe</div>' +
+        '<button type="button" id="fit-spain">Vista de España</button>';
+      L.DomEvent.disableClickPropagation(div);
+      return div;
+    };
+    key.addTo(map);
+    document.addEventListener('click', event => {
+      if (event.target?.id === 'fit-spain' && networkBounds?.isValid()) {
+        map.fitBounds(networkBounds.pad(0.06));
+      }
+    });
+
+    loadNetwork().catch(error => setNotice(error.message, true));
+    refreshTrains();
+    window.setInterval(refreshTrains, 15000);
+  </script>
+</body>
+</html>

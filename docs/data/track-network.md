@@ -8,6 +8,20 @@
 - Estaciones ferroviarias: <https://api-features.idee.es/collections/railwaystationnode>
 - Catálogo nacional: <https://datos.gob.es/es/catalogo/e0dat0002-redes-de-transporte-de-espana1>
 
+## Mapa nacional implementado
+
+El mapa nacional consulta la colección OGC API Features del IGN/IDEE `railwaylink` (<https://api-features.idee.es/collections/railwaylink>). La colección se describe como enlaces geométricos y de conectividad de la red ferroviaria. La respuesta comprobada el 15/12/2026 anunció 60.018 elementos; el descargador pagina la colección, conserva cada respuesta original en `data/raw/tracks/` y escribe una GeoJSON ligera bajo `data/processed/tracks/` con IDs y atributos ferroviarios publicados.
+
+Para iniciar el mapa con posiciones AV actualizadas periódicamente:
+
+```bash
+python3 -m backend.app.live_map
+```
+
+El servidor escucha solo en `127.0.0.1:8765`, obtiene posiciones del feed público de Renfe cada 15 segundos, resuelve los viajes contra el GTFS estático y muestra únicamente las etiquetas exactas clasificadas como AV. La línea se obtiene de la colección nacional del IGN/IDEE; `numberoftracks`, ancho y electrificación se muestran solo si la fuente los proporciona. El mapa no infiere una vía física a partir de proximidad GPS.
+
+La cobertura y los atributos dependen de la versión publicada por el IGN/IDEE. La capa es cartografía nacional y no una representación de ocupación, permisos de circulación o estado operacional. Los feeds recientes pueden llegar con timestamp antiguo; el mapa muestra la antigüedad y conserva el último snapshot cuando una consulta falla. Las capturas dinámicas y geometrías descargadas se guardan bajo `data/`, que está ignorado por Git.
+
 Preferir formatos vectoriales descargables (WFS/API Features/GeoPackage) para análisis. WMS/WMTS es una imagen de mapa y no reemplaza geometrías consultables.
 
 ## Tareas del flujo
