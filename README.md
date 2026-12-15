@@ -68,6 +68,10 @@ Urda es el caso que motiva la investigación. Lo usaríamos como escenario de va
 
 Leer primero [`AGENTS.md`](AGENTS.md), [`docs/architecture.md`](docs/architecture.md), [`docs/data-contracts.md`](docs/data-contracts.md) y [`docs/parallel-work.md`](docs/parallel-work.md). No empezar el predictor hasta que ambos flujos de datos hayan producido ejemplos normalizados e inspeccionables.
 
+## Plan general
+
+Consulta el [plan general del proyecto](docs/plan-general.md) para ver el alcance, la arquitectura, los pasos de implementación, las fuentes necesarias y la estructura propuesta.
+
 ## Fuentes de datos y alcance
 
 | Necesidad                                        | Dataset o fuente                                                                                                    | Para qué sirve                                                                                                                                 | Qué no aporta                                                                               |
