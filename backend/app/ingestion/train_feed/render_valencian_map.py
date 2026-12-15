@@ -178,13 +178,14 @@ def render_html(model: dict[str, Any]) -> str:
   <script>
     const data = {data_json};
     const map = L.map('map', {{ scrollWheelZoom: true }});
-    L.tileLayer('https://tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png', {{
+    L.tileLayer('https://a.tile.openstreetmap.fr/osmfr/{{z}}/{{x}}/{{y}}.png', {{
       maxZoom: 19,
       attribution: '&copy; OpenStreetMap contributors'
     }}).addTo(map);
     const lineLatLngs = data.line.map(([lon, lat]) => [lat, lon]);
     const corridor = L.polyline(lineLatLngs, {{ color: '#1769aa', weight: 5, opacity: 0.9 }}).addTo(map);
     L.polyline(lineLatLngs, {{ color: '#ffffff', weight: 1, opacity: 0.8, dashArray: '3 8' }}).addTo(map);
+    const esc = (value) => String(value ?? '—').replace(/[&<>"']/g, ch => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[ch]));
     const contextLayer = data.contextGeoJSON ? L.geoJSON(data.contextGeoJSON, {{
       style: {{ color: '#667788', weight: 2, opacity: 0.65 }},
       onEachFeature: (feature, layer) => {{
@@ -192,7 +193,6 @@ def render_html(model: dict[str, Any]) -> str:
         layer.bindPopup(`<strong>Geometría contextual (fuente no verificada)</strong><br>ID: ${{esc(feature.id || p['@id'])}}<br>Referencia: ${{esc(p.ref)}}<br>Operador: ${{esc(p.operator)}}<br>Ancho: ${{esc(p.gauge)}}`);
       }}
     }}) : null;
-    const esc = (value) => String(value ?? '—').replace(/[&<>"']/g, ch => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[ch]));
     for (const train of data.trains) {{
       const color = train.withinBuffer ? '#075985' : '#c2410c';
       const marker = L.circleMarker([train.lat, train.lon], {{

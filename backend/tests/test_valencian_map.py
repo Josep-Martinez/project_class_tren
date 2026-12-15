@@ -76,6 +76,8 @@ class ValencianMapTests(unittest.TestCase):
             self.assertIn("Vista España", html)
             self.assertIn("Zoom línea valenciana", html)
             self.assertIn("no representa ocupación confirmada de vía", html)
+            self.assertIn("https://a.tile.openstreetmap.fr/osmfr/", html)
+            self.assertLess(html.index("const esc ="), html.index("const contextLayer ="))
 
 
 if __name__ == "__main__":
