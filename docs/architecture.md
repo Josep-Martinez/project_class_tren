@@ -17,6 +17,19 @@ flowchart LR
 
 La app de Renfe consultada usa OpenLayers, ficheros JSON/GeoJSON y actualización periódica del navegador. La arquitectura propuesta conserva ese patrón de mapa y capas, pero mueve la ingesta a un servicio backend, normaliza las fuentes y deja claro de qué fuente procede cada dato.
 
+## Estructura del repositorio
+
+- `backend/app/api/`: API propia consumida por la interfaz.
+- `backend/app/domain/`: contratos y modelos compartidos.
+- `backend/app/ingestion/train_feed/`: adaptadores de posiciones GTFS-RT y GTFS estático.
+- `backend/app/ingestion/track_network/`: adaptadores de geometría Adif e IGN.
+- `backend/app/processing/`: validación, normalización, calidad y asociación tentativa.
+- `backend/app/simulation/`: escenarios experimentales explicables.
+- `frontend/src/api/`, `components/`, `map/` y `types/`: cliente, interfaz, mapa y tipos de presentación.
+- `data/raw/`, `processed/` y `simulations/`: almacenamiento local ignorado por Git; las capturas originales no se sobrescriben.
+
+El esqueleto inicial crea los paquetes backend y las carpetas del frontend. La aplicación ejecutable y sus dependencias se incorporarán por etapas.
+
 ## Componentes
 
 ### 1. Adaptadores de datos

@@ -44,21 +44,31 @@ Urda es el caso que motiva la investigación. Lo usaríamos como escenario de va
 .
 ├── AGENTS.md
 ├── README.md
+├── .gitignore
 ├── docs/
+│   ├── plan-general.md
 │   ├── architecture.md
 │   ├── data-contracts.md
+│   ├── data/
+│   │   ├── train-feed.md
+│   │   └── track-network.md
+│   ├── ui.md
 │   ├── parallel-work.md
 │   └── renfe-inspection.md
 ├── backend/
-│   ├── app/api/
-│   ├── app/domain/
-│   ├── app/ingestion/train_feed/
-│   ├── app/ingestion/track_network/
-│   ├── app/processing/
-│   └── app/simulation/
+│   ├── README.md
+│   └── app/
+│       ├── api/
+│       ├── domain/
+│       ├── ingestion/
+│       │   ├── train_feed/
+│       │   └── track_network/
+│       ├── processing/
+│       └── simulation/
 ├── frontend/
+│   ├── README.md
 │   └── src/{components,map,api,types}/
-└── data/                 # local only; ignored by Git
+└── data/                 # directorio local, ignorado por Git
     ├── raw/{trains,gtfs,tracks}/
     ├── processed/
     └── simulations/
