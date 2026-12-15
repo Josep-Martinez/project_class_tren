@@ -1,0 +1,1 @@
+"""Simulaciones experimentales de conflictos."""
