@@ -62,3 +62,22 @@ Consultar `docs/parallel-work.md`. Un flujo es propietario de los adaptadores y 
 ## Criterio de avance
 
 Avanzar por etapas: (1) inspección de fuentes, (2) ingesta y calidad, (3) mapa de AV, (4) geometría/topología, (5) simulación sintética. Cada etapa debe dejar una salida inspeccionable y sus limitaciones documentadas.
+
+## Skills disponibles para este proyecto
+
+Usar las skills ya instaladas según el flujo o módulo que se esté trabajando (sin instalar dependencias innecesarias y evitando skills de otros stacks como `backend-patterns`, orientada a Node.js/Next.js):
+
+- **APIs propias y fuentes externas (FastAPI, Renfe GTFS-RT, NAP, IDEAdif, IGN):**
+  - `api-design`: diseño de endpoints REST propios (`/api/v1/...`), filtrado, códigos de estado y errores.
+  - Plugin Postman (`api-engineer`, `api-testing`, `api-mocking`, `api-documentation`, `api-discovery`, `variables`): probar endpoints reales con peticiones HTTP, mockear respuestas para el Flujo C, documentar contratos OpenAPI y manejar credenciales/tokens sin exponerlos si alguna fuente (p. ej. NAP) requiere autenticación.
+  - `documentation-lookup`, `exa-search`, `deep-research` y `chrome-devtools`: apoyo para consultar librerías o inspeccionar red cuando sus MCPs estén conectados en la sesión (en su defecto, usar búsqueda web, terminal y el subagente de navegador).
+- **Flujos A y B — Ingesta, calidad, contratos y simulación (`backend/`):**
+  - `tdd-workflow`: pruebas unitarias con fixtures pequeños para parsers tolerantes a campos ausentes, clasificación auditable `AV/LD/MD/unknown` y escenarios sintéticos en `backend/app/simulation/`.
+  - `coding-standards`: funciones pequeñas, legibilidad, inmutabilidad y control de calidad.
+  - `context-and-decisions`: mantener explícito el vocabulario del dominio ferroviario y no mezclar posición observada, recorrido planificado y ocupación operacional.
+  - `verification-loop`: validar cada etapa con evidencias reproducibles antes de darla por cerrada.
+- **Flujo C — Interfaz visor (`frontend/`):**
+  - `frontend-design`: diseño visual del mapa central, ficha de tren, frescura y alertas experimentales evitando estéticas genéricas y cumpliendo las reglas de `docs/ui.md`.
+  - `react-patterns` y `frontend-patterns`: hooks, estado, polling/SSE hacia la API propia y composición en React + TypeScript.
+  - `ui-canvas`: iteración visual de paneles antes de integrarlos en la app.
+  - `e2e-testing` y `a11y-debugging`: pruebas Playwright de extremo a extremo y revisión de accesibilidad.
