@@ -38,6 +38,18 @@ La distancia al corredor se calcula respecto a los puntos muestreados cada 10 m.
 
 El adaptador genera la línea procesada `data/processed/tracks/valencian_centerline_<sha256>.geojson`. El feed estático descargado no incluye `shapes.txt`, así que en esta iteración el GTFS no permite validar la geometría planificada de cada viaje contra la malla. La búsqueda de proximidad no afirma que un tren esté circulando por la vía representada.
 
+## Mapa de la captura más reciente
+
+El mapa interactivo local se genera con:
+
+```bash
+python3 -m backend.app.ingestion.train_feed.render_valencian_map
+```
+
+El generador toma la captura normalizada y la línea GeoJSON más recientes, y escribe `data/processed/maps/valencia-trains.html`. La vista inicial cubre España; solo dibuja trenes dentro del búfer de 250 m de la malla. Incluye un botón para ampliar el corredor y una capa contextual opcional. Si el búfer está vacío, el tren más cercano se indica en el resumen, pero no se dibuja como si estuviera en la línea.
+
+En la captura usada para el mapa generado el 15/12/2026 a las 17:29:24 UTC no había trenes dentro de 250 m; el más cercano estaba a 21,0 km y no aparece como marcador. La cabecera GTFS estaba unos 3.614 s detrás de la recepción, mientras que `Last-Modified` estaba a unos 14 s. El mapa advierte que la frescura es incierta.
+
 ## Cómo reproducir
 
 Desde la raíz del repositorio:
