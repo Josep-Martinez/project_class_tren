@@ -1,15 +1,78 @@
-# PROBLEMÁTICA TRENES ADIF ALTA DISTANCIA
+# Proyecto de monitorización experimental de trenes AV
 
-**OBJETIVO**: 
-Crear un sistema de aviso para prevenir y alertar la colisión de trenes de alta distancia. El sistema detecta cuando un tren A se encuentra a una distancia por debajo de una DS (Distance Security). 
+## Objetivo
 
-**SOLUCIÓN PROPUESTA**:
+Crear una aplicación inspirada en el [Visor Tiempo Real de Renfe](https://tiempo-real.renfe.com/) que muestre **trenes de alta velocidad** en un mapa y permita estudiar posibles conflictos entre trayectorias.
+
+La web enviada es el visor de **Cercanías**. Nos sirve para observar el patrón de uso: mapa interactivo, capas, trenes, líneas, estaciones, avisos y actualización periódica. El producto usará fuentes AV independientes; no reutilizará el feed ni las APIs internas de Cercanías como datos de alta velocidad.
+
+## Solución por etapas
+
+1. **Datos AV:** descargar y guardar capturas del feed GTFS-Realtime de Renfe AV/LD/MD. Enlazar viajes con el GTFS estático y separar AV de larga/media distancia con una clasificación auditable.
+2. **Mapa:** obtener geometría de la red de Adif/IGN, mostrar trenes y recorridos planificados, enseñar cuándo se actualizó cada dato y señalar posiciones ambiguas.
+3. **Movimiento:** comparar capturas consecutivas para estimar desplazamiento. Si solo hay una posición o los datos están viejos, no estimar velocidad.
+4. **Simulación:** proyectar trayectorias sobre tramos y recursos ferroviarios. Marcar conflictos posibles cuando rutas incompatibles podrían ocupar el mismo recurso al mismo tiempo. Usar escenarios sintéticos para probar alcances, tren detenido, vías paralelas y cruces.
+5. **Interfaz:** mapa tipo Renfe con filtros, ficha del tren y panel de alertas experimentales que incluya datos utilizados, hora y nivel de incertidumbre.
+
+## Fuentes
+
+- [Renfe: posiciones de AV, larga y media distancia](https://data.renfe.com/es/dataset/posicion-vehiculos-av-ld-md) — GTFS-RT; el recurso público se actualiza cada 15 s según su ficha. El feed contiene las tres categorías, así que no equivale a “solo AV”.
+- [GTFS estático Renfe AV/LD/MD en el NAP](https://nap.transportes.gob.es/ConjuntoDato/Detail/897) — horarios, viajes, rutas y geometrías planificadas.
+- [IDEAdif](https://ideadif.adif.es/) — segmentación y recursos geográficos públicos de la infraestructura.
+- [Red ferroviaria del IGN/IDEE](https://api-features.idee.es/collections/railwaylink) — geometría ferroviaria nacional para complementar/contrastar.
+- [Visor Renfe de Cercanías](https://tiempo-real.renfe.com/) — referencia visual inspeccionada; su API se documenta en `docs/renfe-inspection.md` y no se toma como fuente AV.
+
+## Qué significa “conflicto” en este prototipo
+
+No se usará una distancia GPS fija (“DS”) como criterio único. Dos trenes pueden estar próximos en el mapa y circular por vías distintas; un conflicto depende de que sus trayectorias compartan una vía/recurso incompatible y coincidan en el tiempo. Una estimación futura podría comparar separación sobre la vía con una envolvente de frenado, pero requeriría datos fiables de velocidad, tren, vía, pendiente, frenado y latencia.
+
+Los datos públicos no incluyen el estado real de cantones/circuitos, señales, agujas, enclavamientos, autorizaciones de movimiento ni estado LZB/ETCS. Por eso el producto es un **monitor y simulador experimental**. No puede determinar si la circulación está protegida ni ordenar frenadas.
+
+Urda es el caso que motiva la investigación. Lo usaríamos como escenario de validación solo con hechos confirmados por informes oficiales; hasta entonces, recrearíamos situaciones genéricas con tren detenido y tren aproximándose, sin atribuir causas al accidente.
+
+## Arquitectura propuesta
+
+- **Frontend:** React + TypeScript + Vite; mapa con OpenLayers para mantener afinidad con el visor observado. Capas de trenes, red, estaciones y conflictos; estado de frescura; panel de detalle.
+- **Backend:** Python + FastAPI. Adaptadores separados para GTFS-RT/GTFS y geometría Adif/IGN; validación y normalización; API propia para la UI.
+- **Almacenamiento MVP:** archivos JSON/GeoJSON inmutables en `data/raw/` y SQLite para capturas/metadatos. Incorporar PostGIS solo si el volumen/análisis espacial lo justifica.
+- **Motor de simulación:** módulo separado, determinista y explicable; se activa solo con escenarios sintéticos y supuestos visibles.
+- **Actualización:** un colector backend lee el feed respetando frecuencia y caché de la fuente; el frontend consulta nuestra API. No hacer que cada navegador descargue el feed directamente.
+
+## Estructura sugerida
+
+```text
+.
+├── AGENTS.md
+├── README.md
+├── docs/
+│   ├── architecture.md
+│   ├── data-contracts.md
+│   ├── parallel-work.md
+│   └── renfe-inspection.md
+├── backend/
+│   ├── app/api/
+│   ├── app/domain/
+│   ├── app/ingestion/train_feed/
+│   ├── app/ingestion/track_network/
+│   ├── app/processing/
+│   └── app/simulation/
+├── frontend/
+│   └── src/{components,map,api,types}/
+└── data/                 # local only; ignored by Git
+    ├── raw/{trains,gtfs,tracks}/
+    ├── processed/
+    └── simulations/
+```
+
+## Cómo trabajar
+
+Leer primero [`AGENTS.md`](AGENTS.md), [`docs/architecture.md`](docs/architecture.md), [`docs/data-contracts.md`](docs/data-contracts.md) y [`docs/parallel-work.md`](docs/parallel-work.md). No empezar el predictor hasta que ambos flujos de datos hayan producido ejemplos normalizados e inspeccionables.
 
 ## Fuentes de datos y alcance
 
-| Necesidad | Dataset o fuente | Para qué sirve | Qué no aporta |
-|---|---|---|---|
-| Posiciones de trenes AV, larga y media distancia | [Renfe: posiciones AV, LD y MD](https://data.renfe.com/es/dataset/posicion-vehiculos-av-ld-md) | Posiciones GPS en tiempo real; Renfe indica una actualización cada 15 segundos. | No equivale al estado de señales, agujas ni tramos ocupados del sistema de protección. |
-| Recorridos y horarios | [NAP: GTFS de Renfe AV, LD y MD](https://nap.transportes.gob.es/ConjuntoDato/Detail/897) | Conocer viajes, rutas, paradas y geometría planificada. | El horario y la ruta prevista no confirman la vía física que ocupa el tren en cada momento. |
-| Geometría ferroviaria de Adif | [IDEAdif](https://ideadif.adif.es/) y [mapa de la red de Adif](https://www.adif.es/sobre-adif/red-ferroviaria/mapa) | Construir el mapa de tramos y consultar características de la red. Adif indica que su mapa distingue, entre otras cosas, vías únicas y dobles. | No es un mapa en tiempo real de ocupación o autorizaciones. |
-| Geometría nacional alternativa | [IGN: colección de tramos ferroviarios](https://api-features.idee.es/collections/railwaylink) | Contrastar o completar la geometría de la red. | No sustituye a la topología operativa de Adif. |
+| Necesidad                                        | Dataset o fuente                                                                                                    | Para qué sirve                                                                                                                                 | Qué no aporta                                                                               |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Posiciones de trenes AV, larga y media distancia | [Renfe: posiciones AV, LD y MD](https://data.renfe.com/es/dataset/posicion-vehiculos-av-ld-md)                      | Posiciones GPS en tiempo real; Renfe indica una actualización cada 15 segundos.                                                                | No equivale al estado de señales, agujas ni tramos ocupados del sistema de protección.      |
+| Recorridos y horarios                            | [NAP: GTFS de Renfe AV, LD y MD](https://nap.transportes.gob.es/ConjuntoDato/Detail/897)                            | Conocer viajes, rutas, paradas y geometría planificada.                                                                                        | El horario y la ruta prevista no confirman la vía física que ocupa el tren en cada momento. |
+| Geometría ferroviaria de Adif                    | [IDEAdif](https://ideadif.adif.es/) y [mapa de la red de Adif](https://www.adif.es/sobre-adif/red-ferroviaria/mapa) | Construir el mapa de tramos y consultar características de la red. Adif indica que su mapa distingue, entre otras cosas, vías únicas y dobles. | No es un mapa en tiempo real de ocupación o autorizaciones.                                 |
+| Geometría nacional alternativa                   | [IGN: colección de tramos ferroviarios](https://api-features.idee.es/collections/railwaylink)                       | Contrastar o completar la geometría de la red.                                                                                                 | No sustituye a la topología operativa de Adif.                                              |
